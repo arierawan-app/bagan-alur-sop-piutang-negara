@@ -277,14 +277,7 @@ function renderHome() {
           </div>
         </div>
       </section>
-    </main>
-
-    <footer class="kaki">
-      <div class="wadah kaki__isi">
-        <p><strong>Sumber tunggal:</strong> Keputusan Direktur Jenderal Kekayaan Negara Nomor ${esc(sumber.nomor)} tentang Perubahan Keempat atas Keputusan Direktur Jenderal Kekayaan Negara Nomor 145/KN/2013 tentang Standar Prosedur Operasi (Standard Operating Procedures) Kantor Pelayanan Kekayaan Negara dan Lelang. Berkas sumber: ${esc(sumber.berkas)} (${sumber.jumlahHalaman} halaman).</p>
-        <p class="kaki__kanan">Seluruh judul, nomor SOP, rentang halaman, dan isi pratinjau berasal dari dokumen tersebut.<br>${total} SOP <span aria-hidden="true">·</span> hlm. ${sumber.halamanSop.awal}–${sumber.halamanSop.akhir}</p>
-      </div>
-    </footer>`;
+    </main>`;
 
   pasangPeristiwaHome();
   ubahPencarian(state.query);

@@ -758,52 +758,6 @@ svg {
   color: var(--putih);
 }
 
-/* Kaki halaman */
-
-.kaki {
-  background: var(--tinta);
-  color: #d9e4e7;
-  padding: 34px 0 36px;
-}
-
-.kaki__isi {
-  display: grid;
-  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
-  gap: 22px 48px;
-  align-items: start;
-}
-
-.kaki p {
-  margin: 0;
-  font-size: 0.8rem;
-  line-height: 1.68;
-}
-
-.kaki strong {
-  color: var(--putih);
-  font-weight: 650;
-}
-
-.kaki__kanan {
-  text-align: right;
-  color: #a9bdc4;
-}
-
-.kaki__tautan {
-  display: inline-block;
-  margin-top: 9px;
-  color: var(--emas);
-  font-size: 0.8rem;
-  font-weight: 600;
-  text-decoration: none;
-  border-bottom: 1px solid rgba(242, 193, 78, 0.45);
-  padding-bottom: 1px;
-}
-
-.kaki__tautan:hover {
-  border-bottom-color: var(--emas);
-}
-
 /* --------------------------------------------------------------------------
    Halaman detail — dossier + ruang baca
    -------------------------------------------------------------------------- */
@@ -1469,15 +1423,6 @@ svg {
   .hero__sumber {
     max-width: 48ch;
   }
-
-  .kaki__isi {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 16px;
-  }
-
-  .kaki__kanan {
-    text-align: left;
-  }
 }
 
 @media (max-width: 760px) {
@@ -1742,10 +1687,6 @@ svg {
     align-items: flex-start;
     text-align: left;
     border-top: 1px solid rgba(255, 255, 255, 0.12);
-  }
-
-  .kaki {
-    padding: 28px 0 30px;
   }
 
   .pemuat-pdf {
