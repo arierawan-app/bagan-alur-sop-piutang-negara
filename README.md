@@ -6,6 +6,10 @@ sumber** pada folder `PERATURAN` (KPKNL Kupang), tanpa sumber eksternal.
 
 > 🌐 **Halaman utama (GitHub Pages):** https://arierawan-app.github.io/bagan-alur-sop-piutang-negara/
 
+> 📄 **Aplikasi 99 SOP — indeks & pratinjau PDF per SOP:** https://arierawan-app.github.io/bagan-alur-sop-piutang-negara/sop/
+>
+> Sumber tunggal: `SOP PN KEP 515_2021.pdf` (isi dokumen: KEP-516/KN/2021). Halaman awal memuat 99 judul SOP dengan pencarian; setiap judul membuka pratinjau PDF sesuai rentang halamannya. Berkas aplikasi berada di folder [`sop/`](sop/), tanpa mengubah halaman bagan alur di root.
+
 ## Isi halaman
 
 1. **Alur Prosedur Interaktif (HTML dinamis — tanpa bagan)** — 73 kartu SOP yang dapat dicari & dibuka/tutup, terbagi 4 tahap + Status Akhir:
