@@ -209,23 +209,6 @@ function tanganiRute() {
 /* Halaman awal                                                               */
 /* -------------------------------------------------------------------------- */
 
-function topbarHome() {
-  const sumber = state.data.sumber;
-  return `
-    <header class="topbar">
-      <div class="wadah topbar__isi">
-        <a class="merek" href="#/" aria-label="99 SOP Pengurusan Piutang Negara — ke daftar">
-          <span class="merek__tanda" aria-hidden="true">99</span>
-          <span class="merek__teks" aria-hidden="true">
-            <span class="merek__panjang">SOP Pengurusan Piutang Negara</span>
-            <span class="merek__pendek">SOP Piutang Negara</span>
-          </span>
-        </a>
-        <span class="topbar__dok">${esc(sumber.sebutan)}</span>
-      </div>
-    </header>`;
-}
-
 function htmlBaris(sop) {
   return `
     <li>
@@ -245,11 +228,10 @@ function renderHome() {
   const { sumber, sop } = state.data;
   const total = sop.length;
 
-  document.title = `99 SOP Pengurusan Piutang Negara — ${sumber.sebutan}`;
+  document.title = "SOP Pengurusan Piutang Negara";
   document.body.dataset.tampilan = "home";
 
   app.innerHTML = `
-    ${topbarHome()}
     <main id="konten" tabindex="-1">
       <section class="hero" aria-labelledby="judul-utama">
         <div class="wadah hero__grid">
@@ -436,7 +418,7 @@ function renderDetail(sop) {
   const { sumber, sop: daftar } = state.data;
   const nomorFile = String(sop.nomor).padStart(3, "0");
 
-  document.title = `SOP ${sop.nomor}: ${sop.judul} — 99 SOP Pengurusan Piutang Negara`;
+  document.title = `SOP ${sop.nomor}: ${sop.judul} — SOP Pengurusan Piutang Negara`;
   document.body.dataset.tampilan = "detail";
 
   app.innerHTML = `
@@ -546,11 +528,10 @@ function renderDetail(sop) {
 /* -------------------------------------------------------------------------- */
 
 function renderTidakDitemukan() {
-  document.title = "SOP tidak ditemukan — 99 SOP Pengurusan Piutang Negara";
+  document.title = "SOP tidak ditemukan — SOP Pengurusan Piutang Negara";
   document.body.dataset.tampilan = "home";
 
   app.innerHTML = `
-    ${topbarHome()}
     <main id="konten" tabindex="-1">
       <section class="tidak-ditemukan">
         <div class="wadah">
