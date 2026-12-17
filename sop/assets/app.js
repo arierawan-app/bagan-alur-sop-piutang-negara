@@ -256,7 +256,7 @@ function renderHome() {
           <div class="hero__utama">
             <p class="hero__atas">Indeks berkas <span aria-hidden="true">/</span> Daftar SOP Bidang Piutang Negara</p>
             <h1 id="judul-utama">
-              <span>99 SOP</span>
+              <span>SOP</span>
               <span>Pengurusan</span>
               <span>Piutang Negara</span>
             </h1>
