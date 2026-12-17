@@ -426,7 +426,7 @@ svg {
 }
 
 .hero__sumber {
-  margin: 0 0 14px;
+  margin: 0;
   font-family: var(--judul);
   font-size: clamp(1rem, 1.25vw, 1.1rem);
   font-weight: 500;
@@ -435,19 +435,6 @@ svg {
   color: var(--tinta);
   max-width: 36ch;
   text-wrap: pretty;
-}
-
-.hero__rincian {
-  margin: 0;
-  font-size: 0.8rem;
-  line-height: 1.65;
-  color: var(--tinta-2);
-  font-variant-numeric: tabular-nums;
-}
-
-.hero__rincian span {
-  margin: 0 4px;
-  color: var(--tinta-3);
 }
 
 /* Kepala katalog */
@@ -1756,10 +1743,6 @@ svg {
 
   .hero__sumber {
     font-size: 0.98rem;
-  }
-
-  .hero__rincian {
-    font-size: 0.77rem;
   }
 
   .baris__judul {

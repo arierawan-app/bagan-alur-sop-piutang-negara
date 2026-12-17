@@ -263,7 +263,6 @@ function renderHome() {
           </div>
           <div class="hero__samping">
             <p class="hero__sumber">Keputusan Direktur Jenderal Kekayaan Negara Nomor ${esc(sumber.nomor)} tentang Perubahan Keempat atas Keputusan Direktur Jenderal Kekayaan Negara Nomor 145/KN/2013.</p>
-            <p class="hero__rincian">${sumber.jumlahHalaman} halaman dokumen <span aria-hidden="true">·</span> ${total} SOP pada hlm. ${sumber.halamanSop.awal}–${sumber.halamanSop.akhir}</p>
           </div>
         </div>
       </section>
