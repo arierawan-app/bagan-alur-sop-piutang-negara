@@ -4,6 +4,7 @@ Aplikasi statis untuk menjelajahi **99 Standar Operasional Prosedur Pengurusan P
 
 - Halaman awal: 99 judul SOP, pencarian nomor/judul, tautan yang dapat dibagikan (`#/sop/52`).
 - Halaman SOP: informasi nomor SOP, judul, rentang halaman sumber, dan pratinjau PDF.js per SOP.
+- **Pencarian teks dalam PDF:** tombol **Cari** di bilah alat atau `Ctrl/⌘ + F`. Kata kunci dicari di seluruh halaman (tidak peka huruf besar/kecil dan diakritik), semua kecocokan disorot, hasil aktif disorot lebih tegas, dan pengguna dapat berpindah hasil dengan tombol panah, `Enter`, atau `Shift + Enter`. `Esc` menutup panel pencarian.
 - Sumber tunggal: seluruh judul, nomor, rentang halaman, dan isi PDF berasal dari dokumen sumber tersebut.
 
 ## Struktur
@@ -56,3 +57,4 @@ python3 -m http.server 8765
 - Tanpa framework, tanpa build step, tanpa CDN: cocok untuk GitHub Pages.
 - PDF.js 6.5.438 (build legacy) beserta `standard_fonts`, `cmaps`, `wasm`, dan `iccs` di-host di `vendor/pdfjs/`.
 - Pencarian tidak peka huruf besar/kecil dan tanda baca. Token angka murni (mis. `65` atau `052`) dicocokkan dengan nomor urut SOP; kata kunci lain dicocokkan dengan judul lembar SOP, judul Daftar SOP, dan kode SOP.
+- Pencarian di dalam PDF memakai `page.getTextContent()` PDF.js, dengan indeks teks per halaman yang dibangun sekali setelah dokumen dimuat. Sorotan hasil diposisikan dalam persen terhadap halaman sehingga tetap sejajar saat zoom atau ukuran layar berubah, termasuk halaman lanskap.

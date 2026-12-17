@@ -478,12 +478,30 @@ function renderDetail(sop) {
             </div>
 
             <div class="alat__kelompok alat__kelompok--kanan">
+              <button type="button" class="alat__tombol" data-aksi="buka-cari" aria-label="Cari teks dalam PDF" aria-expanded="false" aria-controls="panel-cari-pdf" title="Cari dalam PDF (Ctrl/⌘ + F)" disabled>${ikon("cari", 17)}<span class="alat__teks">Cari</span></button>
               <a class="alat__tautan" href="${esc(sop.berkas)}" target="_blank" rel="noopener" aria-label="Buka PDF di tab baru">${ikon("eksternal", 17)}<span class="alat__teks">Tab baru</span></a>
               <a class="alat__tautan" href="${esc(sop.berkas)}" download="sop-${nomorFile}.pdf" aria-label="Unduh PDF SOP ${sop.nomor}">${ikon("unduh", 17)}<span class="alat__teks">Unduh</span></a>
             </div>
           </div>
 
-          <div class="panggung" data-peran="panggung">
+          <div class="pencarian" id="panel-cari-pdf" data-peran="panel-cari" role="search" aria-label="Cari teks dalam PDF" hidden>
+            <div class="pencarian__isi">
+              <div class="pencarian__kotak">
+                <span class="pencarian__ikon" aria-hidden="true">${ikon("cari", 17)}</span>
+                <label class="sr-only" for="cari-dalam-pdf">Cari kata dalam PDF</label>
+                <input class="pencarian__input" id="cari-dalam-pdf" data-peran="masukan-cari" type="search" placeholder="Cari kata dalam PDF…" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search">
+                <button type="button" class="pencarian__hapus" data-aksi="hapus-cari" aria-label="Bersihkan kata kunci" hidden>${ikon("tutup", 15)}</button>
+              </div>
+              <p class="pencarian__status" data-peran="status-cari" role="status" aria-live="polite">Cari di seluruh halaman PDF</p>
+              <div class="pencarian__navigasi" role="group" aria-label="Navigasi hasil pencarian">
+                <button type="button" class="pencarian__tombol" data-aksi="hasil-sebelumnya" aria-label="Hasil sebelumnya" title="Hasil sebelumnya (Shift+Enter)" disabled>${ikon("chevronKiri", 17)}</button>
+                <button type="button" class="pencarian__tombol" data-aksi="hasil-berikutnya" aria-label="Hasil berikutnya" title="Hasil berikutnya (Enter)" disabled>${ikon("chevronKanan", 17)}</button>
+                <button type="button" class="pencarian__tutup" data-aksi="tutup-cari" aria-label="Tutup pencarian" title="Tutup pencarian (Esc)">${ikon("tutup", 17)}</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="panggung" id="panggung-pdf" data-peran="panggung">
             <div class="pemuat-pdf" data-peran="status" role="status" aria-live="polite">
               <span class="pemuat pemuat--terang" aria-hidden="true"></span>
               <p>Memuat dokumen SOP…</p>

@@ -9,6 +9,15 @@ const TINGKAT_ZOOM = [0.75, 0.85, 1, 1.15, 1.3, 1.5, 1.75];
 const INDEKS_PAS_LEBAR = TINGKAT_ZOOM.indexOf(1);
 const MAKS_PIKSEL_KANVAS = 4_500_000;
 
+function normalCari(teks) {
+  return String(teks)
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
 /**
  * Penampil PDF satu SOP berbasis PDF.js.
  * Semua elemen kontrol dibaca dari dalam `root` (section.reader).
@@ -33,6 +42,16 @@ export class PenampilPdf {
     this.tugasAktif = null;
     this.timerUbahUkuran = null;
     this.rafScroll = null;
+    this.teksSiap = false;
+    this.indeksTeks = null;
+    this.janjiTeks = null;
+    this.kataKunci = "";
+    this.hasilCari = [];
+    this.hasilAktif = -1;
+    this.tokenCari = 0;
+    this.panelCariTerbuka = false;
+    this.sedangMenyiapkanTeks = false;
+    this.galatTeks = false;
 
     this.panggung = root.querySelector('[data-peran="panggung"]');
     this.tumpukan = root.querySelector('[data-peran="tumpukan"]');
@@ -42,6 +61,13 @@ export class PenampilPdf {
     this.pengumuman = root.querySelector('[data-peran="pengumuman"]');
     this.indikatorHalaman = root.querySelector('[data-peran="indikator-halaman"]');
     this.indikatorZoom = root.querySelector('[data-peran="indikator-zoom"]');
+    this.panelCari = root.querySelector('[data-peran="panel-cari"]');
+    this.masukanCari = root.querySelector('[data-peran="masukan-cari"]');
+    this.statusCari = root.querySelector('[data-peran="status-cari"]');
+    this.tombolCari = root.querySelector('[data-aksi="buka-cari"]');
+    this.tombolHapusCari = root.querySelector('[data-aksi="hapus-cari"]');
+    this.tombolHasilSebelumnya = root.querySelector('[data-aksi="hasil-sebelumnya"]');
+    this.tombolHasilBerikutnya = root.querySelector('[data-aksi="hasil-berikutnya"]');
 
     this.tombol = {
       sebelumnya: root.querySelector('[data-aksi="hal-sebelumnya"]'),
@@ -54,8 +80,15 @@ export class PenampilPdf {
     this._onKlik = this._onKlik.bind(this);
     this._onScroll = this._onScroll.bind(this);
     this._onResize = this._onResize.bind(this);
+    this._onInputCari = this._onInputCari.bind(this);
+    this._onKeydownCari = this._onKeydownCari.bind(this);
+    this._onKeydownGlobal = this._onKeydownGlobal.bind(this);
 
     root.addEventListener("click", this._onKlik);
+    this.masukanCari?.addEventListener("input", this._onInputCari);
+    this.masukanCari?.addEventListener("keydown", this._onKeydownCari);
+    window.addEventListener("keydown", this._onKeydownGlobal);
+    this._perbaruiStatusCari();
     this._perbaruiKontrol();
   }
 
@@ -67,6 +100,9 @@ export class PenampilPdf {
     this.aktif = false;
     this._bersihkan();
     this.root.removeEventListener("click", this._onKlik);
+    this.masukanCari?.removeEventListener("input", this._onInputCari);
+    this.masukanCari?.removeEventListener("keydown", this._onKeydownCari);
+    window.removeEventListener("keydown", this._onKeydownGlobal);
   }
 
   /* ------------------------------------------------------------------ muat */
@@ -112,6 +148,8 @@ export class PenampilPdf {
       this._ukurLebarPas();
       this._bangunHalaman();
       await this._renderUlang({ awal: true });
+      if (sesi !== this.sesi || !this.aktif) return;
+      this._pastikanIndeksTeks().catch(() => {});
     } catch (galat) {
       if (sesi !== this.sesi || !this.aktif) return;
       if (
@@ -128,8 +166,28 @@ export class PenampilPdf {
   _bersihkan() {
     this.sesi += 1;
     this.tokenRender += 1;
+    this.tokenCari += 1;
     this._lepasPemantau();
     this._batalkanTugasRender();
+
+    this.teksSiap = false;
+    this.indeksTeks = null;
+    this.janjiTeks = null;
+    this.kataKunci = "";
+    this.hasilCari = [];
+    this.hasilAktif = -1;
+    this.panelCariTerbuka = false;
+    this.sedangMenyiapkanTeks = false;
+    this.galatTeks = false;
+    if (this.panelCari) this.panelCari.hidden = true;
+    if (this.masukanCari) this.masukanCari.value = "";
+    this.root.classList.remove("reader--mencari");
+    this.root.style.setProperty("--tinggi-cari", "0px");
+    if (this.tombolCari) {
+      this.tombolCari.classList.remove("alat__tombol--aktif");
+      this.tombolCari.setAttribute("aria-expanded", "false");
+    }
+    this._perbaruiStatusCari();
 
     if (this.timerUbahUkuran) {
       clearTimeout(this.timerUbahUkuran);
@@ -200,6 +258,10 @@ export class PenampilPdf {
       const kertas = document.createElement("div");
       kertas.className = "halaman__kertas";
 
+      const lapisan = document.createElement("div");
+      lapisan.className = "lapisan-cari";
+      lapisan.setAttribute("aria-hidden", "true");
+
       const kanvas = document.createElement("canvas");
       kanvas.setAttribute("role", "img");
       kanvas.setAttribute(
@@ -216,7 +278,7 @@ export class PenampilPdf {
       teks.textContent = `Memuat halaman ${i + 1}…`;
       memuat.append(spinner, teks);
 
-      kertas.append(kanvas, memuat);
+      kertas.append(kanvas, lapisan, memuat);
       fig.append(kapsi, kertas);
       this.tumpukan.appendChild(fig);
       return fig;
@@ -360,6 +422,8 @@ export class PenampilPdf {
     if (perkecil) perkecil.disabled = !siap || this.indeksZoom <= 0;
     if (perbesar) perbesar.disabled = !siap || this.indeksZoom >= TINGKAT_ZOOM.length - 1;
 
+    if (this.tombolCari) this.tombolCari.disabled = !siap;
+
     if (pasLebar) {
       const aktif = this.indeksZoom === INDEKS_PAS_LEBAR;
       pasLebar.disabled = !siap || aktif;
@@ -395,6 +459,22 @@ export class PenampilPdf {
       case "pas-lebar":
         this._ubahZoom(INDEKS_PAS_LEBAR - this.indeksZoom);
         break;
+      case "buka-cari":
+        if (this.panelCariTerbuka) this._tutupPanelCari();
+        else this._bukaPanelCari();
+        break;
+      case "tutup-cari":
+        this._tutupPanelCari();
+        break;
+      case "hapus-cari":
+        this._hapusKataKunci();
+        break;
+      case "hasil-sebelumnya":
+        this._langkahHasil(-1);
+        break;
+      case "hasil-berikutnya":
+        this._langkahHasil(1);
+        break;
       default:
         break;
     }
@@ -426,6 +506,426 @@ export class PenampilPdf {
     }
     if (umumkan && this.pengumuman) {
       this.pengumuman.textContent = `Halaman ${nomor} dari ${this.jumlah}`;
+    }
+  }
+
+  /* ------------------------------------------------------------------ cari */
+
+  _pastikanIndeksTeks() {
+    if (this.teksSiap) return Promise.resolve();
+    if (this.janjiTeks) return this.janjiTeks;
+
+    const sesi = this.sesi;
+    this.janjiTeks = (async () => {
+      const indeks = [];
+      for (let i = 0; i < this.halaman.length; i++) {
+        if (sesi !== this.sesi || !this.aktif) return;
+        const konten = await this.halaman[i].getTextContent();
+        if (sesi !== this.sesi || !this.aktif) return;
+        indeks.push(this._buatIndeksHalaman(konten, i + 1));
+      }
+      if (sesi !== this.sesi || !this.aktif) return;
+      this.indeksTeks = indeks;
+      this.teksSiap = true;
+      if (this.kataKunci.trim() && this.panelCariTerbuka && !this.sedangMenyiapkanTeks) {
+        this._jalankanPencarian().catch(() => {});
+      }
+    })();
+    return this.janjiTeks;
+  }
+
+  _buatIndeksHalaman(konten, nomor) {
+    const proksi = this.halaman[nomor - 1];
+    const viewport = proksi.getViewport({ scale: 1 });
+    const lebarHalaman = viewport.width || 1;
+    const tinggiHalaman = viewport.height || 1;
+    const items = [];
+    const peta = [];
+    let teks = "";
+
+    for (const item of konten.items || []) {
+      if (typeof item?.str !== "string" || item.str.length === 0) continue;
+      const str = item.str;
+      const indeksItem = items.length;
+
+      let kotak = { kiri: 0, atas: 0, lebar: 0, tinggi: 0, miring: true };
+      try {
+        const tx = pdfjsLib.Util.transform(viewport.transform, item.transform);
+        const tinggiFont = Math.hypot(tx[2], tx[3]);
+        if (tinggiFont > 0 && item.width > 0) {
+          const ax = tx[0] / tinggiFont;
+          const ay = tx[1] / tinggiFont;
+          const x0 = tx[4];
+          const y0 = tx[5];
+          const x1 = x0 + ax * item.width;
+          const y1 = y0 + ay * item.width;
+          const bx = tx[2];
+          const by = tx[3];
+          const minX = Math.min(x0, x1, x0 + bx, x1 + bx);
+          const maxX = Math.max(x0, x1, x0 + bx, x1 + bx);
+          const minY = Math.min(y0, y1, y0 + by, y1 + by);
+          const maxY = Math.max(y0, y1, y0 + by, y1 + by);
+          kotak = {
+            kiri: minX / lebarHalaman,
+            atas: minY / tinggiHalaman,
+            lebar: (maxX - minX) / lebarHalaman,
+            tinggi: (maxY - minY) / tinggiHalaman,
+            miring:
+              Math.abs(ay) > 0.01 ||
+              Math.abs(ax - 1) > 0.01 ||
+              Math.abs(bx) > 0.01,
+          };
+        }
+      } catch {
+        /* kotak tidak valid: teks tetap dicari, sorotan dilewati */
+      }
+      items.push({ panjang: str.length, ...kotak });
+
+      for (let pos = 0; pos < str.length; pos++) {
+        const asli = str[pos];
+        if (/\s/.test(asli)) {
+          if (teks.length > 0 && !teks.endsWith(" ")) {
+            teks += " ";
+            peta.push({ item: -1, pos: 0 });
+          }
+          continue;
+        }
+        const normal = asli
+          .normalize("NFD")
+          .replace(/[\u0300-\u036f]/g, "")
+          .toLowerCase();
+        for (let k = 0; k < normal.length; k++) {
+          const huruf = normal[k];
+          if (/\s/.test(huruf)) {
+            if (teks.length > 0 && !teks.endsWith(" ")) {
+              teks += " ";
+              peta.push({ item: -1, pos: 0 });
+            }
+          } else {
+            teks += huruf;
+            peta.push({ item: indeksItem, pos });
+          }
+        }
+      }
+
+      if (item.hasEOL && teks.length > 0 && !teks.endsWith(" ")) {
+        teks += " ";
+        peta.push({ item: -1, pos: 0 });
+      }
+    }
+
+    while (teks.endsWith(" ")) {
+      teks = teks.slice(0, -1);
+      peta.pop();
+    }
+    return { nomor, teks, peta, items };
+  }
+
+  _cariKata(kunci) {
+    const hasil = [];
+    if (!this.indeksTeks || !kunci) return hasil;
+    for (const halaman of this.indeksTeks) {
+      let dari = 0;
+      while (dari <= halaman.teks.length - kunci.length) {
+        const posisi = halaman.teks.indexOf(kunci, dari);
+        if (posisi < 0) break;
+        hasil.push({
+          halaman: halaman.nomor,
+          awal: posisi,
+          akhir: posisi + kunci.length,
+        });
+        dari = posisi + Math.max(1, kunci.length);
+      }
+    }
+    return hasil;
+  }
+
+  async _jalankanPencarian() {
+    const token = ++this.tokenCari;
+    const kunci = normalCari(this.kataKunci);
+    this._bersihkanSorotanCari();
+    this.hasilCari = [];
+    this.hasilAktif = -1;
+    this.galatTeks = false;
+
+    if (!kunci) {
+      this.sedangMenyiapkanTeks = false;
+      this._perbaruiStatusCari();
+      return;
+    }
+
+    if (!this.teksSiap) {
+      this.sedangMenyiapkanTeks = true;
+      this._perbaruiStatusCari();
+      try {
+        await this._pastikanIndeksTeks();
+      } catch {
+        if (token === this.tokenCari) {
+          this.sedangMenyiapkanTeks = false;
+          this.galatTeks = true;
+          this._perbaruiStatusCari();
+        }
+        return;
+      }
+      if (token !== this.tokenCari || !this.aktif) return;
+      this.sedangMenyiapkanTeks = false;
+    }
+
+    if (!this.teksSiap) {
+      this._perbaruiStatusCari();
+      return;
+    }
+
+    const hasil = this._cariKata(kunci);
+    if (token !== this.tokenCari || !this.aktif) return;
+    this.hasilCari = hasil;
+    if (!hasil.length) {
+      this._perbaruiStatusCari();
+      return;
+    }
+
+    this._bangunSorotanCari();
+    const halamanSekarang = Math.min(Math.max(this.halamanAktif, 1), this.jumlah);
+    let indeksAwal = hasil.findIndex((h) => h.halaman >= halamanSekarang);
+    if (indeksAwal < 0) indeksAwal = 0;
+    this._pilihHasilCari(indeksAwal, { gulir: true, umumkan: false });
+  }
+
+  _kotakHasil(halaman, awal, akhir) {
+    const perItem = new Map();
+    for (let k = awal; k < akhir; k++) {
+      const p = halaman.peta[k];
+      if (!p || p.item < 0) continue;
+      const ada = perItem.get(p.item);
+      if (!ada) perItem.set(p.item, { awal: p.pos, akhir: p.pos + 1 });
+      else {
+        ada.awal = Math.min(ada.awal, p.pos);
+        ada.akhir = Math.max(ada.akhir, p.pos + 1);
+      }
+    }
+
+    const kotak = [];
+    for (const [indeks, rentang] of perItem) {
+      const item = halaman.items[indeks];
+      if (!item || item.lebar <= 0 || item.tinggi <= 0) continue;
+      let kiri = item.kiri;
+      let lebar = item.lebar;
+      if (!item.miring && item.panjang > 0) {
+        const a = Math.max(0, rentang.awal) / item.panjang;
+        const b = Math.min(item.panjang, rentang.akhir) / item.panjang;
+        kiri = item.kiri + item.lebar * a;
+        lebar = item.lebar * Math.max(0.001, b - a);
+      }
+      kotak.push({
+        kiri,
+        atas: item.atas,
+        lebar: Math.max(lebar, 0.002),
+        tinggi: item.tinggi,
+      });
+    }
+    return kotak;
+  }
+
+  _bersihkanSorotanCari() {
+    if (!this.elemen?.length) return;
+    for (const fig of this.elemen) {
+      fig.querySelector(".lapisan-cari")?.replaceChildren();
+    }
+  }
+
+  _bangunSorotanCari() {
+    this._bersihkanSorotanCari();
+    for (let i = 0; i < this.hasilCari.length; i++) {
+      const hasil = this.hasilCari[i];
+      const halaman = this.indeksTeks?.[hasil.halaman - 1];
+      const lapisan = this.elemen[hasil.halaman - 1]?.querySelector(".lapisan-cari");
+      if (!halaman || !lapisan) continue;
+      for (const kotak of this._kotakHasil(halaman, hasil.awal, hasil.akhir)) {
+        const sorot = document.createElement("span");
+        sorot.className = "sorot-cari";
+        sorot.dataset.hasil = String(i);
+        const pad = kotak.tinggi * 0.08;
+        sorot.style.left = `${(kotak.kiri * 100).toFixed(3)}%`;
+        sorot.style.top = `${((kotak.atas - pad) * 100).toFixed(3)}%`;
+        sorot.style.width = `${(kotak.lebar * 100).toFixed(3)}%`;
+        sorot.style.height = `${((kotak.tinggi + pad * 2) * 100).toFixed(3)}%`;
+        lapisan.appendChild(sorot);
+      }
+    }
+  }
+
+  _pilihHasilCari(indeks, { gulir = true, umumkan = true } = {}) {
+    const total = this.hasilCari.length;
+    if (!total) {
+      this.hasilAktif = -1;
+      this._perbaruiStatusCari();
+      return;
+    }
+
+    const i = ((indeks % total) + total) % total;
+    if (this.hasilAktif >= 0) {
+      for (const el of this.root.querySelectorAll(
+        `.sorot-cari[data-hasil="${this.hasilAktif}"]`
+      )) {
+        el.classList.remove("sorot-cari--aktif");
+      }
+    }
+    this.hasilAktif = i;
+    const aktif = this.root.querySelectorAll(`.sorot-cari[data-hasil="${i}"]`);
+    for (const el of aktif) el.classList.add("sorot-cari--aktif");
+
+    const halaman = this.hasilCari[i].halaman;
+    if (gulir && aktif[0]) {
+      this.halamanAktif = Math.min(Math.max(halaman, 1), this.jumlah);
+      this._perbaruiKontrol();
+      aktif[0].scrollIntoView({ behavior: "auto", block: "center", inline: "nearest" });
+    }
+    this._perbaruiStatusCari();
+    if (umumkan && this.pengumuman) {
+      this.pengumuman.textContent = `Hasil ${i + 1} dari ${total}, halaman ${halaman}`;
+    }
+  }
+
+  _langkahHasil(arah) {
+    if (!this.hasilCari.length) return;
+    const dasar = this.hasilAktif < 0 ? 0 : this.hasilAktif + arah;
+    this._pilihHasilCari(dasar, { gulir: true, umumkan: true });
+  }
+
+  _perbaruiStatusCari() {
+    const total = this.hasilCari.length;
+    let teks = "Cari di seluruh halaman PDF";
+    let status = "idle";
+
+    if (this.kataKunci.trim()) {
+      if (this.galatTeks) {
+        teks = "Teks PDF tidak dapat dibaca";
+        status = "tidak";
+      } else if (this.sedangMenyiapkanTeks) {
+        teks = "Menyiapkan indeks teks…";
+        status = "menunggu";
+      } else if (!total) {
+        teks = "Tidak ditemukan";
+        status = "tidak";
+      } else {
+        teks = `${this.hasilAktif + 1} dari ${total} hasil`;
+        status = "ada";
+      }
+    }
+
+    if (this.statusCari) {
+      this.statusCari.textContent = teks;
+      this.statusCari.dataset.status = status;
+    }
+    const banyak = total > 1;
+    if (this.tombolHasilSebelumnya) this.tombolHasilSebelumnya.disabled = !banyak;
+    if (this.tombolHasilBerikutnya) this.tombolHasilBerikutnya.disabled = !banyak;
+    if (this.tombolHapusCari) this.tombolHapusCari.hidden = this.kataKunci.length === 0;
+  }
+
+  _perbaruiTinggiPanelCari() {
+    const tinggi =
+      this.panelCari && !this.panelCari.hidden
+        ? Math.round(this.panelCari.getBoundingClientRect().height)
+        : 0;
+    this.root.style.setProperty("--tinggi-cari", `${tinggi}px`);
+    return tinggi;
+  }
+
+  _bukaPanelCari() {
+    if (!this.siap || !this.panelCari) return;
+    const alat = this.root.querySelector(".alat");
+    const gayaAkar = window.getComputedStyle(document.documentElement);
+    const tinggiAtas = parseFloat(gayaAkar.getPropertyValue("--tinggi-atas")) || 0;
+    const lengket = alat ? alat.getBoundingClientRect().top <= tinggiAtas + 24 : false;
+
+    this.panelCari.hidden = false;
+    this.panelCariTerbuka = true;
+    this.root.classList.add("reader--mencari");
+    if (this.tombolCari) {
+      this.tombolCari.classList.add("alat__tombol--aktif");
+      this.tombolCari.setAttribute("aria-expanded", "true");
+    }
+    this._perbaruiStatusCari();
+    const tinggi = this._perbaruiTinggiPanelCari();
+    if (lengket && tinggi > 0) window.scrollBy(0, tinggi);
+    this.masukanCari?.focus({ preventScroll: true });
+    this.masukanCari?.select();
+  }
+
+  _tutupPanelCari({ fokus = true } = {}) {
+    if (!this.panelCari) return;
+    const alat = this.root.querySelector(".alat");
+    const gayaAkar = window.getComputedStyle(document.documentElement);
+    const tinggiAtas = parseFloat(gayaAkar.getPropertyValue("--tinggi-atas")) || 0;
+    const lengket = alat ? alat.getBoundingClientRect().top <= tinggiAtas + 24 : false;
+    const tinggiLama = this._perbaruiTinggiPanelCari();
+
+    this.panelCari.hidden = true;
+    this.panelCariTerbuka = false;
+    this.root.classList.remove("reader--mencari");
+    this.root.style.setProperty("--tinggi-cari", "0px");
+    this.tokenCari += 1;
+    this.kataKunci = "";
+    if (this.masukanCari) this.masukanCari.value = "";
+    this.hasilCari = [];
+    this.hasilAktif = -1;
+    this.sedangMenyiapkanTeks = false;
+    this.galatTeks = false;
+    this._bersihkanSorotanCari();
+    if (this.tombolCari) {
+      this.tombolCari.classList.remove("alat__tombol--aktif");
+      this.tombolCari.setAttribute("aria-expanded", "false");
+    }
+    this._perbaruiStatusCari();
+    if (lengket && tinggiLama > 0) window.scrollBy(0, -tinggiLama);
+    if (fokus) this.tombolCari?.focus({ preventScroll: true });
+  }
+
+  _hapusKataKunci() {
+    if (this.masukanCari) {
+      this.masukanCari.value = "";
+      this.masukanCari.focus({ preventScroll: true });
+    }
+    this.kataKunci = "";
+    this._jalankanPencarian().catch((galat) =>
+      console.error("Gagal mencari teks PDF:", galat)
+    );
+  }
+
+  _onInputCari() {
+    if (!this.panelCariTerbuka || !this.masukanCari) return;
+    this.kataKunci = this.masukanCari.value;
+    this._jalankanPencarian().catch((galat) =>
+      console.error("Gagal mencari teks PDF:", galat)
+    );
+  }
+
+  _onKeydownCari(event) {
+    if (event.key === "Enter") {
+      event.preventDefault();
+      if (!this.hasilCari.length) return;
+      this._langkahHasil(event.shiftKey ? -1 : 1);
+    } else if (event.key === "Escape") {
+      event.preventDefault();
+      event.stopPropagation();
+      this._tutupPanelCari();
+    }
+  }
+
+  _onKeydownGlobal(event) {
+    if (!this.aktif || !this.siap || event.defaultPrevented) return;
+    if (
+      (event.ctrlKey || event.metaKey) &&
+      !event.altKey &&
+      event.key.toLowerCase() === "f"
+    ) {
+      event.preventDefault();
+      if (!this.panelCariTerbuka) this._bukaPanelCari();
+      else {
+        this.masukanCari?.focus({ preventScroll: true });
+        this.masukanCari?.select();
+      }
     }
   }
 
@@ -475,7 +975,9 @@ export class PenampilPdf {
       return;
     }
 
-    const batasAtas = Math.max(rectAlat.bottom, tinggiAtas + 40);
+    const tinggiPanelCari =
+      this.panelCari && !this.panelCari.hidden ? this.panelCari.offsetHeight : 0;
+    const batasAtas = Math.max(rectAlat.bottom, tinggiAtas + 40) + tinggiPanelCari;
     const acuan = batasAtas + Math.max(60, (window.innerHeight - batasAtas) * 0.32);
 
     let aktif = 1;
@@ -492,6 +994,7 @@ export class PenampilPdf {
   }
 
   _onResize() {
+    if (this.panelCariTerbuka) this._perbaruiTinggiPanelCari();
     if (!this.siap) return;
     if (this.timerUbahUkuran) clearTimeout(this.timerUbahUkuran);
     this.timerUbahUkuran = setTimeout(() => {
